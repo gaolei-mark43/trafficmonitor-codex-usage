@@ -36,7 +36,6 @@ int main(const int argc, char** argv)
         R"({"timestamp":"2026-07-21T02:33:57.545Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":81.0,"window_minutes":10080,"resets_at":1900500000},"secondary":null}}})";
     Expect(ParseRateLimitEvent(new_schema_line, new_schema), "new schema parses");
     UsageSnapshot current = SelectCurrentUsage({ new_schema }, now);
-    Expect(!current.five_hours.available, "new schema does not mislabel 7d as 5h");
     Expect(current.seven_days.available && Near(current.seven_days.used_percent, 81.0), "10080 minutes maps to 7d");
 
     RateLimitEvent old_schema;
@@ -44,15 +43,20 @@ int main(const int argc, char** argv)
         R"({"timestamp":"2026-07-10T00:00:00.000Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":22.0,"window_minutes":300,"reset_at":1900001000},"secondary":{"used_percent":30.0,"window_minutes":10080,"reset_at":1900400000}}}})";
     Expect(ParseRateLimitEvent(old_schema_line, old_schema), "old schema parses");
     UsageSnapshot old = SelectCurrentUsage({ old_schema }, now);
-    Expect(old.five_hours.available && Near(old.five_hours.used_percent, 22.0), "300 minutes maps to 5h");
     Expect(old.seven_days.available && Near(old.seven_days.used_percent, 30.0), "secondary 10080 maps to 7d");
 
     RateLimitEvent expired;
     const std::string expired_line =
-        R"({"timestamp":"2026-07-01T00:00:00.000Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":99.0,"window_minutes":300,"reset_at":1899999999}}}})";
+        R"({"timestamp":"2026-07-01T00:00:00.000Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":99.0,"window_minutes":10080,"reset_at":1899999999}}}})";
     Expect(ParseRateLimitEvent(expired_line, expired), "expired schema parses");
-    UsageSnapshot no_stale_fill = SelectCurrentUsage({ expired, new_schema }, now);
-    Expect(!no_stale_fill.five_hours.available, "expired 5h is not used as fallback");
+    UsageSnapshot no_stale_fill = SelectCurrentUsage({ expired }, now);
+    Expect(!no_stale_fill.seven_days.available, "expired 7d is not used as fallback");
+
+    RateLimitEvent legacy_five_hour;
+    const std::string legacy_five_hour_line =
+        R"({"timestamp":"2026-07-21T03:00:00.000Z","type":"event_msg","payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":55.0,"window_minutes":300,"reset_at":1900001000}}}})";
+    Expect(ParseRateLimitEvent(legacy_five_hour_line, legacy_five_hour), "legacy 5h event parses safely");
+    Expect(!SelectCurrentUsage({ legacy_five_hour }, now).seven_days.available, "legacy 5h window is ignored");
 
     RateLimitEvent remaining;
     const std::string remaining_line =
@@ -70,12 +74,9 @@ int main(const int argc, char** argv)
     {
         const UsageSnapshot live = ReadCurrentUsage();
         std::cout << "Live parsed events: " << live.parsed_events << '\n';
-        std::cout << "Live 5h available: " << (live.five_hours.available ? "yes" : "no") << '\n';
-        if (live.five_hours.available)
-            std::cout << "Live 5h used: " << live.five_hours.used_percent << "%\n";
-        std::cout << "Live 7d available: " << (live.seven_days.available ? "yes" : "no") << '\n';
+        std::cout << "Live codex available: " << (live.seven_days.available ? "yes" : "no") << '\n';
         if (live.seven_days.available)
-            std::cout << "Live 7d used: " << live.seven_days.used_percent << "%\n";
+            std::cout << "Live codex used: " << live.seven_days.used_percent << "%\n";
         if (!live.error.empty())
             std::wcerr << L"Live reader note: " << live.error << L'\n';
     }
@@ -95,9 +96,9 @@ int main(const int argc, char** argv)
         ITMPlugin* plugin = get_plugin();
         Expect(plugin != nullptr && plugin->GetAPIVersion() == 7, "plugin API version is 7");
         plugin->DataRequired();
-        Expect(plugin->GetItem(0) != nullptr && plugin->GetItem(1) != nullptr && plugin->GetItem(2) == nullptr, "plugin exposes exactly two items");
-        std::wcout << L"Plugin C5H: " << plugin->GetItem(0)->GetItemValueText() << L'\n';
-        std::wcout << L"Plugin C7D: " << plugin->GetItem(1)->GetItemValueText() << L'\n';
+        Expect(plugin->GetItem(0) != nullptr && plugin->GetItem(1) == nullptr, "plugin exposes exactly one item");
+        Expect(std::wstring(plugin->GetItem(0)->GetItemLableText()) == L"codex", "plugin label is codex");
+        std::wcout << L"Plugin codex: " << plugin->GetItem(0)->GetItemValueText() << L'\n';
     }
     return 0;
 }

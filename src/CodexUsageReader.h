@@ -6,12 +6,6 @@
 
 namespace codex_usage
 {
-enum class WindowKind
-{
-    FiveHours,
-    SevenDays,
-};
-
 struct ParsedMetric
 {
     int window_minutes{};
@@ -35,7 +29,6 @@ struct UsageMetric
 
 struct UsageSnapshot
 {
-    UsageMetric five_hours;
     UsageMetric seven_days;
     std::wstring source_directory;
     std::wstring error;
@@ -47,4 +40,3 @@ bool ParseRateLimitEvent(const std::string& line, RateLimitEvent& event);
 UsageSnapshot SelectCurrentUsage(const std::vector<RateLimitEvent>& events, std::int64_t now_unix_seconds);
 UsageSnapshot ReadCurrentUsage();
 } // namespace codex_usage
-

@@ -15,7 +15,6 @@ namespace
 {
 using codex_usage::UsageMetric;
 using codex_usage::UsageSnapshot;
-using codex_usage::WindowKind;
 
 std::wstring FormatPercent(const double value)
 {
@@ -89,11 +88,11 @@ public:
         m_snapshot = std::move(updated);
     }
 
-    const wchar_t* ValueText(const WindowKind window) const
+    const wchar_t* ValueText() const
     {
         thread_local std::wstring value;
         std::lock_guard<std::mutex> lock(m_mutex);
-        const UsageMetric& metric = window == WindowKind::FiveHours ? m_snapshot.five_hours : m_snapshot.seven_days;
+        const UsageMetric& metric = m_snapshot.seven_days;
         value = metric.available ? FormatPercent(metric.used_percent) : L"--";
         return value.c_str();
     }
@@ -103,8 +102,6 @@ public:
         thread_local std::wstring tooltip;
         std::lock_guard<std::mutex> lock(m_mutex);
         tooltip = L"Codex usage limits (local)\n";
-        tooltip += BuildMetricTooltip(L"5h", m_snapshot.five_hours);
-        tooltip += L"\n";
         tooltip += BuildMetricTooltip(L"7d", m_snapshot.seven_days);
         if (!m_snapshot.error.empty())
         {
@@ -124,26 +121,24 @@ private:
 class CodexUsageItem final : public IPluginItem
 {
 public:
-    explicit CodexUsageItem(const WindowKind window) : m_window(window) {}
-
     const wchar_t* GetItemName() const override
     {
-        return m_window == WindowKind::FiveHours ? L"Codex 5小时" : L"Codex 7天";
+        return L"Codex";
     }
 
     const wchar_t* GetItemId() const override
     {
-        return m_window == WindowKind::FiveHours ? L"LocalCodexUsage5Hours" : L"LocalCodexUsage7Days";
+        return L"LocalCodexUsage7Days";
     }
 
     const wchar_t* GetItemLableText() const override
     {
-        return m_window == WindowKind::FiveHours ? L"C5H" : L"C7D";
+        return L"codex";
     }
 
     const wchar_t* GetItemValueText() const override
     {
-        return UsageState::Instance().ValueText(m_window);
+        return UsageState::Instance().ValueText();
     }
 
     const wchar_t* GetItemValueSampleText() const override
@@ -151,8 +146,6 @@ public:
         return L"100%";
     }
 
-private:
-    WindowKind m_window;
 };
 
 class LocalCodexUsagePlugin final : public ITMPlugin
@@ -160,11 +153,7 @@ class LocalCodexUsagePlugin final : public ITMPlugin
 public:
     IPluginItem* GetItem(const int index) override
     {
-        if (index == 0)
-            return &m_five_hours;
-        if (index == 1)
-            return &m_seven_days;
-        return nullptr;
+        return index == 0 ? &m_usage : nullptr;
     }
 
     void DataRequired() override
@@ -180,7 +169,7 @@ public:
         case TMI_DESCRIPTION: return L"Reads local Codex rate-limit events and maps windows by window_minutes.";
         case TMI_AUTHOR: return L"Local self-developed plugin";
         case TMI_COPYRIGHT: return L"GPL-3.0-only";
-        case TMI_VERSION: return L"0.1.0";
+        case TMI_VERSION: return L"0.2.0";
         case TMI_URL: return L"";
         default: return L"";
         }
@@ -192,8 +181,7 @@ public:
     }
 
 private:
-    CodexUsageItem m_five_hours{ WindowKind::FiveHours };
-    CodexUsageItem m_seven_days{ WindowKind::SevenDays };
+    CodexUsageItem m_usage;
 };
 
 LocalCodexUsagePlugin g_plugin;

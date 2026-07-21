@@ -20,7 +20,6 @@ namespace codex_usage
 namespace
 {
 constexpr std::uintmax_t kMaximumSessionFileBytes = 64ULL * 1024ULL * 1024ULL;
-constexpr int kFiveHourMinutes = 5 * 60;
 constexpr int kSevenDayMinutes = 7 * 24 * 60;
 constexpr std::int64_t kResetClockToleranceSeconds = 10 * 60;
 
@@ -417,15 +416,13 @@ UsageSnapshot SelectCurrentUsage(const std::vector<RateLimitEvent>& events, cons
     {
         for (const ParsedMetric& metric : event.metrics)
         {
-            if (metric.window_minutes == kFiveHourMinutes)
-                ConsiderMetric(metric, event.timestamp, now_unix_seconds, snapshot.five_hours);
-            else if (metric.window_minutes == kSevenDayMinutes)
+            if (metric.window_minutes == kSevenDayMinutes)
                 ConsiderMetric(metric, event.timestamp, now_unix_seconds, snapshot.seven_days);
         }
     }
 
-    if (!snapshot.five_hours.available && !snapshot.seven_days.available)
-        snapshot.error = L"No active 5h or 7d Codex rate-limit window was found";
+    if (!snapshot.seven_days.available)
+        snapshot.error = L"No active 7d Codex rate-limit window was found";
     return snapshot;
 }
 
