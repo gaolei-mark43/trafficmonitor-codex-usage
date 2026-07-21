@@ -1,0 +1,20 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "LocalCodexUsage", "LocalCodexUsage.vcxproj", "{80C7F98A-4706-4C84-AE84-7701B9638199}"
+EndProject
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "CodexUsageReaderTests", "CodexUsageReaderTests.vcxproj", "{B82B03E9-E0BA-4BA4-98B8-BED97549B61D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{80C7F98A-4706-4C84-AE84-7701B9638199}.Release|x64.ActiveCfg = Release|x64
+		{80C7F98A-4706-4C84-AE84-7701B9638199}.Release|x64.Build.0 = Release|x64
+		{B82B03E9-E0BA-4BA4-98B8-BED97549B61D}.Release|x64.ActiveCfg = Release|x64
+		{B82B03E9-E0BA-4BA4-98B8-BED97549B61D}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+EndGlobal
+
